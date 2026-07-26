@@ -3,6 +3,8 @@
 
 # Users to add to the sudo group. Edit this list before running setup.sh.
 SUDO_USERS=("maomao")  # Add your username(s) here
+BREW_USERS=("${SUDO_USERS[@]}")  # Specify the username for Homebrew installation
+
 
 ZSH_THEME="tjkirch"  # Default theme for ZSH. You can change this to your preferred theme.
 USERS_USE_ZSH=("${SUDO_USERS[@]}")  # Add usernames of users who should use ZSH here

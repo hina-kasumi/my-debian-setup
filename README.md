@@ -1,66 +1,70 @@
 # MyDebianSetup
 
-Repository chứa các script dùng để thiết lập môi trường Debian/Ubuntu cơ bản trên máy mới.
+Script tự động hoá cài đặt và cấu hình một máy Debian mới theo sở thích cá nhân: apt sources, quyền sudo, zsh, package manager (Flatpak/Homebrew), ngôn ngữ lập trình (Node, Java, Terraform, Python tooling), devtools, và các ứng dụng GUI.
 
-Yêu cầu
-- Chạy với quyền `root` (nhiều script dùng `apt` và thay đổi hệ thống).
-- Kết nối Internet.
+## Cách dùng
 
-Các script chính
-- `main-setup.sh` - script điều phối, chạy lần lượt các script khác hoặc theo tham số.
-- `install-apps.sh` - cài app cơ bản (Timeshift, vim, git, code, flatpak...).
-- `debian-repo-setup.sh` - (nếu tồn tại) cấu hình kho APT riêng.
-- `code-env-setup.sh` - (nếu tồn tại) thiết lập môi trường code.
-- `zsh-setup.sh` - (nếu tồn tại) cấu hình zsh / oh-my-zsh.
+Chạy theo đúng **2 bước, đúng thứ tự**:
 
-Cách dùng
-
-- Chạy toàn bộ (mặc định):
+### Bước 1 — `setup-prerequisites.sh` (bắt buộc chạy trước, cần root)
 
 ```bash
-sudo ./main-setup.sh
+sudo ./setup-prerequisites.sh
 ```
 
-- Chạy tất cả rõ ràng:
+Script này thiết lập phần hệ thống cấp thấp: cấu hình lại apt sources, cài gói bootstrap, thêm user vào group `sudo`, cài & cấu hình zsh mặc định cho user, cài Flatpak. Ở cuối script sẽ hỏi có muốn **reboot ngay** hay không.
+
+> **Quan trọng: phải reboot lại máy sau khi script này chạy xong, trước khi sang bước 2.** Việc reboot áp dụng các thay đổi group (`sudo`), shell mặc định (`chsh`), và kernel/gói hệ thống vừa `apt upgrade`. Nếu chưa reboot mà chạy `setup.sh` ngay, một số thay đổi (ví dụ quyền sudo mới, shell mới) có thể chưa có hiệu lực trong phiên đăng nhập hiện tại.
+
+Nếu chọn không reboot ngay khi được hỏi, hãy tự `sudo reboot` trước khi qua bước 2.
+
+### Bước 2 — `setup.sh` (chạy sau khi đã reboot, **không** dùng sudo)
 
 ```bash
-sudo ./main-setup.sh all
+./setup.sh
 ```
 
-- Liệt kê các script được `main-setup.sh` sẽ chạy:
+Script này thiết lập phần cấp user: cài Homebrew, các ngôn ngữ/runtime (uv, sdkman + Java/Gradle/Maven, nvm + Node.js, tfenv + Terraform), devtools (Git config + SSH key, direnv, các tool cài qua uv/brew), và cuối cùng tự nâng quyền bằng `sudo` cho riêng bước cài ứng dụng GUI (TimeShift, VS Code, Flatpak apps, Fcitx5, Virt-Manager).
 
-```bash
-./main-setup.sh list
+Chạy trực tiếp bằng user thường (không `sudo`) — Homebrew sẽ từ chối chạy nếu là root, nên phần đầu script cần chạy dưới quyền user bình thường; riêng bước cài GUI apps script sẽ tự hỏi mật khẩu sudo khi cần.
+
+## Cấu hình trước khi chạy
+
+Sửa [config.sh](config.sh) trước khi chạy bất kỳ script nào:
+
+| Biến | Ý nghĩa |
+|---|---|
+| `SUDO_USERS` | Danh sách username sẽ được thêm vào group `sudo` |
+| `ZSH_THEME` | Theme Oh My Zsh mặc định |
+| `USERS_USE_ZSH` | Danh sách username sẽ được cài & đặt zsh làm shell mặc định |
+| `NVM_VERSION` / `NODE_VERSION` | Phiên bản NVM / Node.js sẽ cài qua `nvm` |
+| `JAVA_VERSION` / `GRADLE_VERSION` / `MAVEN_VERSION` | Phiên bản cài qua `sdkman` (để trống `GRADLE_VERSION`/`MAVEN_VERSION` để lấy bản mới nhất) |
+| `GIT_USER_NAME` / `GIT_USER_EMAIL` | Cấu hình Git global + dùng để sinh SSH key |
+| `TOOLS_TO_INSTALL_FROM_UV` | Danh sách CLI tool cài qua `uv tool install` |
+| `TOOLS_TO_INSTALL_FROM_BREW` | Danh sách formula cài qua `brew install` |
+| `APPS_TO_INSTALL_FROM_FLATPAK` | Danh sách app ID cài qua Flatpak (Flathub) |
+
+## Cấu trúc thư mục
+
+```
+config.sh                     # Cấu hình chung, sửa ở đây trước khi chạy
+setup-prerequisites.sh        # Bước 1: chạy bằng root, xong thì reboot
+setup.sh                      # Bước 2: chạy bằng user thường, sau khi đã reboot
+
+lib/
+  log.sh                      # log/warn/error
+  check.sh                    # package_installed/command_exists/is_root
+  common.sh                   # require_root/install_packages/backup_file/confirm
+
+modules/
+  00-system.sh                # apt sources, bootstrap packages, sudo
+  01-shell.sh                 # zsh + Oh My Zsh
+  02-package-managers.sh      # Flatpak
+  03-languages.sh             # uv, sdkman, nvm, tfenv
+  04-devtools.sh              # git, direnv, uv/brew tools
+  05-gui-apps.sh               # TimeShift, VS Code, Flatpak apps, Fcitx5, Virt-Manager
+  systems/ shells/ package-managers/ languages/ devtools/ gui-apps/
+                               # script con tương ứng cho từng module số ở trên
 ```
 
-- Chạy từng script cụ thể (theo thứ tự bạn cung cấp):
-
-```bash
-sudo ./main-setup.sh install-apps.sh zsh-setup.sh
-```
-
-Lưu ý và an toàn
-- `main-setup.sh` kiểm tra `EUID` và yêu cầu chạy bằng `root`.
-- `main-setup.sh` sẽ đánh dấu file không thực thi là executable trước khi chạy (tuy nhiên bạn có thể chạy `chmod +x *.sh`).
-- Một số script có tương tác với người dùng (ví dụ Timeshift có thể yêu cầu tạo snapshot). Hãy theo hướng dẫn trên màn hình.
-- Nếu một script trả về mã khác 0, `main-setup.sh` sẽ dừng để tránh trạng thái không nhất quán.
-
-Gợi ý trước khi chạy
-
-```bash
-# Xem lại nội dung script trước khi chạy
-less install-apps.sh
-
-# Tạo quyền thực thi cho tất cả script
-chmod +x *.sh
-
-# Chạy orchestrator
-sudo ./main-setup.sh
-```
-
-Thông tin thêm
-- Nếu bạn muốn chế độ `dry-run` hoặc logging chi tiết, mình có thể bổ sung tính năng đó vào `main-setup.sh`.
-
-File liên quan: `main-setup.sh`, `install-apps.sh`, `debian-repo-setup.sh`, `code-env-setup.sh`, `zsh-setup.sh`.
-
-Licence: không có.
+Mỗi script trong `modules/` đều idempotent (chạy lại nhiều lần an toàn, tự bỏ qua phần đã cài).
